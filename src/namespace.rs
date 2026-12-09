@@ -25,9 +25,10 @@ pub fn error(status: u16, detail: &str) -> Response {
         "<Error><Code>{status}</Code><Detail>{}</Detail></Error>",
         escape(detail)
     );
-    Response::new(status)
-        .header("Content-Type", "application/xml; charset=utf-8")
-        .body(body.as_bytes())
+    Response {
+        body: body.into_bytes(),
+        ..Response::new(status).header("Content-Type", "application/xml; charset=utf-8")
+    }
 }
 
 /// The subcode an error's detail opens with — `40103` — or the whole detail
