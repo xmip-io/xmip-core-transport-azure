@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository = "https://github.com/xmip-io/xmip-core-transport-azure"
-description = "What every Azure technology speaks over HTTP: what Shared Key and the Shared Access Signature ask of a request, which their mechanisms' modules sign and check, and what a Service Bus namespace answers when it refuses. Not a transport of its own: azure-blob, azure-service-bus and azure-event-hubs ride on it. A xmip-core-transport technology."
+description = "What every Azure technology speaks over HTTP: what Shared Key and the Shared Access Signature ask of a request, which their mechanisms' modules sign and check, and a Service Bus namespace, each request to it signed and its answer judged, and what it answers when it refuses. Not a transport of its own: azure-blob, azure-service-bus and azure-event-hubs ride on it. A xmip-core-transport technology."
 publish.workspace = true
 
 [lib]
@@ -12,15 +12,18 @@ path = "src/lib.rs"
 
 [dependencies]
 # A Technology depends on its parent Capability, never the reverse
-# (repository-model.md): the error vocabulary and the XML reader, and the
-# admitting trait a far end admits a signed request through (ADR-0068).
+# (repository-model.md): the error vocabulary and the XML reader, the
+# identity a namespace's requests are signed by (`transport::Presenting`),
+# and the admitting trait a far end admits a signed request through
+# (ADR-0068).
 transport = { workspace = true, optional = true }
 # What Azure speaks rides on HTTP: the request and its answer, the
-# judgement of an answer, the RFC 1123 moment, and a request signed and
-# admitted (`http::signed`).
+# judgement of an answer, the RFC 1123 moment, a request signed and
+# admitted (`http::signed`), and the connections kept to a namespace
+# (`http::endpoint`).
 http = { workspace = true, optional = true }
-# The request and answer the namespace forms, and the RFC 1123 date
-# x-ms-date is written in (`net::http`).
+# The request and answer the namespace forms, the RFC 1123 date x-ms-date
+# is written in (`net::http`), and the URL a namespace is (`net::Endpoint`).
 net = { workspace = true, optional = true }
 # XML character data escaped, and read off a namespace's refusal.
 codec = { workspace = true, optional = true }

@@ -6,9 +6,9 @@
 //! (`transport::presenting::presented`), since a signature is made for every
 //! request.
 //!
-//! [`KEY_NAME`] and [`key_name`] are the declaration, built with the
-//! `declaration` feature alone; `signing_as` is code, behind the default
-//! feature.
+//! [`KEY_NAME`] and [`key_name`] are the declaration, and [`ROOT_POLICY`]
+//! the policy a namespace is made with, built with the `declaration`
+//! feature alone; `signing_as` is code, behind the default feature.
 
 #[cfg(feature = "default")]
 use transport::Presenting;
@@ -18,6 +18,11 @@ use xcore::settings::{Applies, Kind, Presence, Setting};
 
 /// The setting a Location names its shared access policy by.
 pub const KEY_NAME: &str = "key_name";
+
+/// The shared access policy a namespace is made with, holding every right:
+/// what the loopback pairs of azure-service-bus and azure-event-hubs sign
+/// under.
+pub const ROOT_POLICY: &str = "RootManageSharedAccessKey";
 
 /// The [`KEY_NAME`] setting as a technology declares it among its
 /// `Configured::SETTINGS`, read on `applies`.
