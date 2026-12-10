@@ -10,16 +10,17 @@
 //! technology writes before it is signed ([`dated`]), and is signed under
 //! no scope. A Shared Access Signature is made for the resource a request
 //! is for, its scope: the hub's or the queue's URL. A far end hands a
-//! request it took to its admission ([`admitted`]), the scope unread, since
-//! a token names its own resource.
+//! request it took to its admission and serves it where nothing refused it
+//! ([`refusing`]), the scope unread, since a token names its own resource.
 //!
 //! Until 2026-12-04 the signers and their checks were here, `shared_key`
-//! and `sas`.
+//! and `sas`. Until 2026-12-10 the far ends of azure-blob,
+//! azure-service-bus and azure-event-hubs each wrote that check around
+//! `admitted`, which [`refusing`] replaced.
 
 use net::http::Request;
 use net::http::date::rfc1123;
 use transport::admit::Admit;
-use transport::error::Result;
 use transport::{Channel, Form, Frame};
 use xcore::{Clock, SystemClock};
 
@@ -56,16 +57,15 @@ pub fn now() -> String {
     rfc1123(SystemClock.unix_seconds())
 }
 
-/// The name `admit` admits `request` as — an account, a policy — by the
-/// mechanism its `Authorization` names: what an Azure far end serves a
-/// request on.
-///
-/// # Errors
-///
-/// In the words the mechanism or the gates refused it in, a Service Bus
-/// refusal's subcode first (`http::signed::admitted`).
-pub fn admitted(admit: &dyn Admit, request: &Request) -> Result<String> {
-    http::signed::admitted(admit, "", request, Channel::clear())
+/// The words `admit` refused `request` in, by the mechanism its
+/// `Authorization` names, a Service Bus refusal's subcode first
+/// (`http::signed::admitted`); none where it admitted the request, or where
+/// the far end is handed nothing to admit by and so takes every request.
+/// What an Azure far end asks before it serves a request.
+#[must_use]
+pub fn refusing(admit: Option<&dyn Admit>, request: &Request) -> Option<String> {
+    let refused = http::signed::admitted(admit?, "", request, Channel::clear()).err()?;
+    Some(refused.message)
 }
 
 #[cfg(test)]
@@ -80,5 +80,13 @@ mod tests {
         assert_eq!(dated.header_value("x-ms-version"), Some(VERSION));
         assert_eq!(SHARED_KEY[0].name, "SharedKey");
         assert_eq!(SAS[0].name, "SharedAccessSignature");
+    }
+
+    #[test]
+    fn a_far_end_handed_nothing_to_admit_by_refuses_nothing() {
+        assert_eq!(
+            refusing(None, &Request::new("POST", "/orders/messages")),
+            None
+        );
     }
 }
