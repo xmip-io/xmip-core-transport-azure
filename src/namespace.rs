@@ -117,7 +117,7 @@ impl Namespace {
     /// come back — a server fault, a timeout, a throttle, a namespace that is
     /// busy.
     pub fn call(&self, entity: &str, request: Request) -> Result<Response> {
-        let request = request.header("Host", &self.endpoint.authority());
+        let request = request.header(codec::header::HOST, &self.endpoint.authority());
         let length = fitting(request.body.len(), "a body whose length is past 64 bits")?;
         let signed = self.signer.sign(&self.resource(entity), request, length)?;
         let answer =
@@ -138,7 +138,10 @@ pub fn error(status: u16, detail: &str) -> Response {
     );
     Response {
         body: body.into_bytes(),
-        ..Response::new(status).header("Content-Type", "application/xml; charset=utf-8")
+        ..Response::new(status).header(
+            codec::header::CONTENT_TYPE,
+            "application/xml; charset=utf-8",
+        )
     }
 }
 
@@ -158,7 +161,9 @@ pub fn subcode(detail: &str) -> String {
 /// then the entity's path, `http://ns.local/orders`.
 #[must_use]
 pub fn origin(request: &Request, entity: &str) -> impl fmt::Display {
-    let host = request.header_value("host").unwrap_or_default();
+    let host = request
+        .header_value(codec::header::HOST)
+        .unwrap_or_default();
     fmt::from_fn(move |f| write!(f, "http://{host}/{entity}"))
 }
 
@@ -199,7 +204,7 @@ mod tests {
         );
         let busy = error(500, "50002: The server is busy <now>");
         assert_eq!(
-            busy.header_value("content-type"),
+            busy.header_value(codec::header::CONTENT_TYPE),
             Some("application/xml; charset=utf-8")
         );
         assert!(busy.text().expect("text").contains("busy &lt;now&gt;"));
@@ -235,7 +240,8 @@ mod tests {
                 .retryable
         );
         assert_matches!(Namespace::new(BUS, "ns.local", "policy", None), Err(_));
-        let taken = Request::new("POST", "/orders/messages").header("Host", "ns.local");
+        let taken =
+            Request::new("POST", "/orders/messages").header(codec::header::HOST, "ns.local");
         assert_eq!(
             origin(&taken, "orders").to_string(),
             "http://ns.local/orders"
