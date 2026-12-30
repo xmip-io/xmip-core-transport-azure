@@ -1,7 +1,7 @@
 //! What an Azure technology carries for Shared Key and the Shared Access
 //! Signature, which signs and checks nothing here: each mechanism is its
-//! module's, xmip-core-authenticate-azure-shared-key and
-//! xmip-core-authenticate-azure-sas, reached through the presenting and
+//! module's, xmip-core-identity-azure-shared-key and
+//! xmip-core-identity-azure-sas, reached through the presenting and
 //! admitting traits (`http::signed`; ADR-0068, amendment 2026-12-04; the
 //! owner, 2026-12-04: *Each authentication should be in its module aka
 //! repo*).
