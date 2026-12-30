@@ -63,7 +63,10 @@ impl Namespace {
     /// `http://host:port` or `https://host:port` — as the shared access
     /// policy `policy`, each request signed by the identity `presenting`
     /// holds, its secret read as the request is made; unsigned where it is
-    /// handed none.
+    /// handed none. Its connections are kept among `connections`, which the
+    /// transport holds across every client it makes, and an answer is waited
+    /// for no longer than `timeout`, or as long as the connection lasts
+    /// where it is `None`.
     ///
     /// # Errors
     /// Where `endpoint` is not an HTTP URL.
@@ -72,6 +75,7 @@ impl Namespace {
         endpoint: &str,
         policy: &str,
         presenting: Option<Presenting>,
+        (connections, timeout): (&Connections, Option<Duration>),
     ) -> Result<Self> {
         let parsed = Endpoint::parse(endpoint)?;
         Ok(Self {
@@ -79,24 +83,9 @@ impl Namespace {
             url: endpoint.trim_end_matches('/').to_string(),
             signer: Signer::new(presenting, policy, &parsed, service.technology),
             endpoint: parsed,
-            timeout: None,
-            connections: Connections::new(),
+            timeout,
+            connections: connections.clone(),
         })
-    }
-
-    /// Give up on an endpoint that stops answering after `timeout`.
-    #[must_use]
-    pub const fn timing_out_after(mut self, timeout: Duration) -> Self {
-        self.timeout = Some(timeout);
-        self
-    }
-
-    /// Keep connections among `connections`, which the transport holds
-    /// across every client it makes.
-    #[must_use]
-    pub fn sharing(mut self, connections: Connections) -> Self {
-        self.connections = connections;
-        self
     }
 
     /// The resource a token for `entity`, a queue or a hub, names: the
@@ -230,7 +219,14 @@ mod tests {
             technology: "azure-service-bus",
             name: "Service Bus",
         };
-        let nobody = Namespace::new(BUS, "http://127.0.0.1:1/", "policy", None).expect("a URL");
+        let nobody = Namespace::new(
+            BUS,
+            "http://127.0.0.1:1/",
+            "policy",
+            None,
+            (&Connections::new(), None),
+        )
+        .expect("a URL");
         assert_eq!(nobody.resource("orders"), "http://127.0.0.1:1/orders");
         let request = Request::new("POST", "/orders/messages");
         assert!(
@@ -239,7 +235,10 @@ mod tests {
                 .expect_err("nobody")
                 .retryable
         );
-        assert_matches!(Namespace::new(BUS, "ns.local", "policy", None), Err(_));
+        assert_matches!(
+            Namespace::new(BUS, "ns.local", "policy", None, (&Connections::new(), None)),
+            Err(_)
+        );
         let taken =
             Request::new("POST", "/orders/messages").header(codec::header::HOST, "ns.local");
         assert_eq!(
